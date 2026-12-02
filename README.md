@@ -252,3 +252,5 @@ flowchart TB
     class P_OK,A_DONE,TO_AGENT ok
     class PER_CAPTION caption
 ```
+
+<!-- test: trigger 0.0.4 image build and E2E validation; do not merge. -->
