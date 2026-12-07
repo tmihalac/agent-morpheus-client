@@ -38,11 +38,14 @@ package MUST have an OCI package URL (`purl`) in `externalRefs` with
 `pkg:oci/<name>@sha256:<digest>?repository_url=<registry>/<path>&tag=<tag>`
 
 The colon in the digest may also be URL-encoded as `%3A` (for example,
-`@sha256%3A<digest>`). The backend creates one generated image-analysis report
-per supported OCI child image. Components without an OCI purl are excluded from
-image analysis, recorded as submission failures, and still count toward the
-product's submitted component count. At least one supported OCI child is
-required.
+`@sha256%3A<digest>`). The backend makes one generated image-analysis
+processing/report attempt per supported OCI child image. If an attempt fails,
+the failure may be recorded in `submissionFailures`. For an unsupported child,
+the failure's `error` contains the expected OCI purl format and its `image`
+contains the actual purl, or is empty when the purl is missing. Components
+without an OCI purl are excluded from image analysis, recorded as submission
+failures, and still count toward the product's submitted component count. At
+least one supported OCI child is required.
 
 For each referenced image, source labels identifying the Git repository and
 commit (or ref) remain required because the backend pulls and analyzes the
@@ -88,6 +91,11 @@ Relationship-free uploads require both a non-empty document `name` and at least
 one recognized package reference. Missing product identity, an empty package
 inventory, or unusable package identity/version information returns HTTP 400 with
 the validation message mapped to `file`.
+
+A document with a `DESCRIBES` relationship but neither a `PACKAGE_OF` child nor
+analyzable `CONTAINS` / `DEPENDENCY_OF` package relationships remains invalid and
+returns the legacy no-supported-components HTTP 400 validation. This rule does
+not apply to a relationship-free Catalog document, which uses the fallback above.
 
 ### Example
 

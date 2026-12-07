@@ -5,14 +5,16 @@ Accept SPDX 2.3 product SBOMs and standard single-image package inventories
 through one upload endpoint while preserving the existing OCI product flow.
 ## Requirements
 ### Requirement: SPDX File Upload Endpoint
-The system SHALL provide a REST endpoint at `/api/v1/products/upload-spdx` that accepts multipart form data containing a vulnerability ID, an SPDX 2.3 file, and optional credentials for private repository access. The endpoint SHALL parse the uploaded file, validate its structure, validate the vulnerability ID format using the official CVE regex pattern `^CVE-[0-9]{4}-[0-9]{4,19}$`, validate and store optional credentials when provided, and return HTTP 202 with a product ID for an accepted upload. When validation fails, the endpoint SHALL return HTTP 400 with a structured error response mapping field names to error messages.
+The system SHALL provide a REST endpoint at `/api/v1/products/upload-spdx` that accepts multipart form data containing a vulnerability ID, an SPDX 2.3 file, and optional credentials for private repository access. The endpoint SHALL parse the uploaded file, validate its structure, validate the vulnerability ID format using the official CVE regex pattern `^CVE-[0-9]{4}-[0-9]{4,19}$`, validate and store optional credentials when provided, and return HTTP 202 with a product ID for an accepted upload. When SPDX or CVE validation fails, the endpoint SHALL return HTTP 400 with a structured error response mapping the relevant `file` and/or `cveId` fields to error messages. Credential validation and storage failures SHALL use the credential-specific error responses described below.
 
 The endpoint SHALL support two processing modes:
 
 - Product mode SHALL process a `DESCRIBES` product with `PACKAGE_OF` child
   components whose accepted package-manager purls start with `pkg:oci/`. It
-  SHALL create one generated image-analysis report per supported OCI child and
-  retain the existing unsupported-component submission-failure behavior.
+  SHALL make one generated image-analysis processing/report attempt per
+  supported OCI child; a failed attempt MAY be recorded in
+  `submissionFailures`. It SHALL retain the existing unsupported-component
+  submission-failure behavior.
 - Single-image package mode SHALL process Syft package relationships
   (`CONTAINS` or `DEPENDENCY_OF`) and relationship-free Catalog package lists.
   It SHALL accept standard non-OCI `pkg:<type>/...` package URLs and Catalog
@@ -47,7 +49,7 @@ For ProductEndpoint structured SBOM metadata validation errors (returned as `sbo
 - **AND** extracts CPE from the product package's externalRefs where `referenceCategory` is `SECURITY` and `referenceType` is `cpe22Type`
 - **AND** creates a product entry with the CPE value stored in the `metadata` field with key `cpe`
 - **AND** starts async processing for supported OCI components only
-- **AND** creates one generated image-analysis report per supported OCI component
+- **AND** makes one generated image-analysis processing/report attempt per supported OCI component, with failures recorded in `submissionFailures` when applicable
 - **AND** returns HTTP 202 (Accepted) with the product ID
 
 #### Scenario: Successful Product-mode SPDX upload without CPE
@@ -78,6 +80,12 @@ For ProductEndpoint structured SBOM metadata validation errors (returned as `sbo
 - **AND** normalizes each Catalog locator to a canonical `pkg:rpm/<name>@<version>` purl with system `rpm`
 - **AND** submits the package inventory as one manual SBOM report
 - **AND** does not require a DESCRIBES relationship or an OCI child-image pull
+
+#### Scenario: Legacy DESCRIBES document without analyzable component relationships is rejected
+- **WHEN** a user submits an SPDX 2.3 document with a DESCRIBES relationship but neither a PACKAGE_OF child nor an analyzable CONTAINS or DEPENDENCY_OF package relationship, while the document is not a relationship-free Catalog inventory
+- **THEN** the parser preserves the legacy Product-mode validation behavior
+- **AND** the endpoint returns HTTP 400 (Bad Request)
+- **AND** the response includes `errors.file` equal to `At least one supported component is required. Supported components are packages with a PACKAGE_OF relationship to the product that have a purl (package URL) starting with pkg:oci. No such components were found.`
 
 #### Scenario: Standard non-OCI purls stay in the SBOM path
 - **WHEN** a single-image SPDX package inventory contains valid `pkg:rpm/...`, `pkg:golang/...`, or another standard `pkg:<type>/...` reference in either `PACKAGE_MANAGER` or `PACKAGE-MANAGER` form
@@ -177,9 +185,9 @@ considered unsupported. The SPDX parser SHALL add unsupported components to an
 zero supported Product-mode components, the SPDX parser SHALL throw a parse error
 (validation exception) and the upload endpoint SHALL return HTTP 400 (Bad
 Request) with the file field mapped to the exact error message: "At least one supported component is required. Supported components are packages with a PACKAGE_OF relationship to the product that have a purl (package URL) starting with pkg:oci. No such components were found." The upload flow SHALL add each
-unsupported component to the product's `submissionFailures` with an informative
-error message that states what is expected (purl with prefix `pkg:oci/`) and what
-was provided (the actual purl value, or "missing" if no purl). Async component
+unsupported component to the product's `submissionFailures`; each entry's
+`error` field SHALL state the expected OCI purl format and its `image` field
+SHALL contain the actual purl, or be empty when the purl is missing. Async component
 processing SHALL run only for supported OCI components; unsupported components
 SHALL NOT be sent through the pipeline. The product's `submittedCount` SHALL be
 the total number of Product-mode components (supported plus unsupported).
@@ -198,7 +206,7 @@ the total number of Product-mode components (supported plus unsupported).
 #### Scenario: Unsupported components recorded in submission failures
 - **WHEN** a user submits a valid SPDX file to `/api/v1/products/upload-spdx` that contains one or more components whose purl is missing or does not start with `pkg:oci/`
 - **THEN** the system SHALL create the product with `submittedCount` equal to the total number of components (supported + unsupported) and start async processing for supported components only
-- **AND** for each unsupported component, the system SHALL add an entry to the product's `submissionFailures` with an error message that states what is expected (purl with prefix `pkg:oci/`) and what purl was provided (or that purl is missing)
+- **AND** for each unsupported component, the system SHALL add an entry to the product's `submissionFailures` whose `error` field states the expected OCI purl format and whose `image` field contains the actual purl, or is empty when the purl is missing
 - **AND** the product SHALL be returned with those entries in `submissionFailures` and with `submittedCount` reflecting all components when the product is fetched via the products API
 
 #### Scenario: No supported components returns parse error
