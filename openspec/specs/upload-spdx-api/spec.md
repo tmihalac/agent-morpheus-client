@@ -204,7 +204,7 @@ the total number of Product-mode components (supported plus unsupported).
 - **AND** the parse result SHALL include both `components` (OCI-only) and `unsupportedComponents`
 
 #### Scenario: Unsupported components recorded in submission failures
-- **WHEN** a user submits a valid SPDX file to `/api/v1/products/upload-spdx` that contains one or more components whose purl is missing or does not start with `pkg:oci/`
+- **WHEN** a user submits a valid SPDX file to `/api/v1/products/upload-spdx` that contains at least one supported OCI component and one or more components whose purl is missing or does not start with `pkg:oci/`
 - **THEN** the system SHALL create the product with `submittedCount` equal to the total number of components (supported + unsupported) and start async processing for supported components only
 - **AND** for each unsupported component, the system SHALL add an entry to the product's `submissionFailures` whose `error` field states the expected OCI purl format and whose `image` field contains the actual purl, or is empty when the purl is missing
 - **AND** the product SHALL be returned with those entries in `submissionFailures` and with `submittedCount` reflecting all components when the product is fetched via the products API
