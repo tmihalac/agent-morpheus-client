@@ -18,16 +18,82 @@ ExploitIQ supports two SBOM formats for analysis requests:
 
 | Format | Use case |
 |--------|----------|
-| **SPDX 2.3** | Multi-component **product** analysis 
+| **SPDX 2.3** | Multi-component **product** or single-image package analysis
 | **CycloneDX 1.6 or 1.7** | **Single-component** analysis
 
-## SPDX 2.3 (Multi-component)
+## SPDX 2.3 uploads
+
+SPDX uploads support two processing modes. The backend selects the mode from the
+document relationships and package references; callers continue to use the same
+multipart endpoint and fields.
+
+### Product mode
+
+Product mode is used for a product package identified by a `DESCRIBES`
+relationship with child images linked by `PACKAGE_OF`. Each supported child
+package MUST have an OCI package URL (`purl`) in `externalRefs` with
+`referenceCategory` `PACKAGE_MANAGER` or `PACKAGE-MANAGER` and
+`referenceType` `purl`. Supported components use the form:
+
+`pkg:oci/<name>@sha256:<digest>?repository_url=<registry>/<path>&tag=<tag>`
+
+The colon in the digest may also be URL-encoded as `%3A` (for example,
+`@sha256%3A<digest>`). The backend creates one generated image-analysis report
+per supported OCI child image. Components without an OCI purl are excluded from
+image analysis, recorded as submission failures, and still count toward the
+product's submitted component count. At least one supported OCI child is
+required.
+
+For each referenced image, source labels identifying the Git repository and
+commit (or ref) remain required because the backend pulls and analyzes the
+image. The accepted labels are documented below. An optional product CPE in
+`externalRefs` (`referenceCategory` `SECURITY`, `referenceType` `cpe22Type`) is
+stored in product metadata.
+
+### Single-image package mode
+
+Single-image package mode is used for a package inventory rather than a list of
+OCI child images. It accepts either:
+
+- a `DESCRIBES` root with direct `CONTAINS` or root-connected `DEPENDENCY_OF`
+  package relationships, as emitted by Syft; or
+- a relationship-free document with a non-empty top-level `name` and recognized
+  package references, as emitted by the Red Hat Catalog.
+
+Package references are recognized as:
+
+- `referenceCategory` `PACKAGE_MANAGER` or `PACKAGE-MANAGER`,
+  `referenceType` `purl`, and any standard `pkg:<type>/...` locator (including
+  non-OCI types such as `pkg:rpm/...` and `pkg:golang/...`); or
+- `referenceCategory` `OTHER`, `referenceType` `PackageType`, and a Catalog
+  locator in the form `rpm:<name>@<version>`.
+
+The backend normalizes each retained package to its name, exact version, system,
+and package URL, deduplicates by SPDX ID, and excludes the described OCI root.
+`versionInfo` is preferred; when it is absent or an SPDX unknown marker, the
+exact version in the package URL or Catalog locator is used. A package without
+an exact name, system, or version is rejected with HTTP 400 and the error is
+mapped to the `file` field.
+
+The backend submits one manual SBOM report for the complete package inventory
+and creates one submitted product component. This report contains the
+normalized package data, has an empty `source_info`, and does not pull an image
+or claim source-repository reachability. Package URLs MUST NOT be treated as
+image references: when source repository and commit metadata are absent, the
+result is SBOM-only and the backend MUST NOT invent a repository, commit, branch,
+or image source. Optional credentials are validated and stored as usual; the
+credential ID is injected into the generated manual report before submission.
+
+Relationship-free uploads require both a non-empty document `name` and at least
+one recognized package reference. Missing product identity, an empty package
+inventory, or unusable package identity/version information returns HTTP 400 with
+the validation message mapped to `file`.
 
 ### Example
 
 See [`gitops-1.19.json`](../src/test/resources/devservices/spdx-sboms/gitops-1.19.json) for a complete SPDX 2.3 document that follows the structure below.
 
-### Document structure
+### Product document structure
 
 An SPDX product SBOM MUST:
 
@@ -39,10 +105,6 @@ An SPDX product SBOM MUST:
   `pkg:oci/<name>@sha256:<digest>?repository_url=<registry>/<path>&tag=<tag>`
 
   Per the [OCI purl specification](https://github.com/package-url/purl-spec/blob/main/docs/types/definitions/oci-definition.md), the colon in the digest may also be URL-encoded as `%3A` (for example `@sha256%3A<digest>`). Both forms are accepted.
-
-At least one component with a valid OCI `purl` is required; components without an OCI `purl` are excluded from analysis.
-
-Optionally, the product package MAY include a CPE in `externalRefs` (`referenceCategory` `SECURITY`, `referenceType` `cpe22Type`). If the CPE exists, it will be stored in the product metadata.
 
 ### Container image labels
 
