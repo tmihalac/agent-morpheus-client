@@ -28,7 +28,7 @@ Check this other documents for:
 * [Development](./docs/development.md)
 * [Authentication](./docs/authentication.md) — OpenShift OAuth, Keycloak, AWS Cognito, Azure Entra ID, and API/M2M tokens
 * [Connecting to MongoDB](./docs/connecting-to-mongodb.md) — configuring ExploitIQ to connect to an external or self-managed MongoDB instance
-* [SBOM Requirements](./docs/sbom-requirements.md) — SPDX 2.3 structure, OCI image labels, and example fixtures
+* [SPDX Upload Specification](./openspec/specs/upload-spdx-api/spec.md) — SPDX 2.3 structure, OCI image labels, and example fixtures
 * [Tests](./src/test/README.md) — REST `@QuarkusTest` notes and CI test image for pipelines
 
 
@@ -54,7 +54,7 @@ In this section, you will find a summary of system performance from the past sev
 
 The _Request Analysis_ dialog lets you choose an input type with **SBOM**, **Single Repository**, or **RPM**, then enter a CVE ID to analyze.
 
-- **SBOM:** Upload a JSON SBOM file. Supported formats: **SPDX 2.3** and **CycloneDX 1.6 or 1.7** JSON. Refer to [SBOM Requirements](./docs/sbom-requirements.md) for details on expected SBOM structure.
+- **SBOM:** Upload a JSON SBOM file. Supported formats: **SPDX 2.3** and **CycloneDX 1.6 or 1.7** JSON. Refer to the [SPDX Upload Specification](./openspec/specs/upload-spdx-api/spec.md) for details on expected SBOM structure.
 - **Single Repository:** Provide a source repository URL and a commit ID instead of an SBOM file. Expand **Advanced** (optional) to set a **Manifest path** within the repo or a **Programming language** (`go`, `python`, `javascript`, `java`, or `c`); leave both blank to let the agent autodetect.
 - **RPM:** Provide the package as a hyphen-separated **name-version-release** (N-V-R), for example `openssl-3.0.7-5.el9`, and select an architecture.
 

@@ -1,0 +1,31 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "name": "redhat-catalog-image",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-OpenSSL",
+      "name": "openssl",
+      "versionInfo": "3.0.7",
+      "externalRefs": [
+        {
+          "referenceCategory": "OTHER",
+          "referenceType": "PackageType",
+          "referenceLocator": "rpm:openssl@3.0.7"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Zlib",
+      "name": "zlib",
+      "versionInfo": "1.2.11",
+      "externalRefs": [
+        {
+          "referenceCategory": "OTHER",
+          "referenceType": "PackageType",
+          "referenceLocator": "rpm:zlib@1.2.11"
+        }
+      ]
+    }
+  ]
+}
