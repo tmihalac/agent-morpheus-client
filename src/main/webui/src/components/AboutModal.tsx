@@ -68,7 +68,7 @@ const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
             <br />
             For more information refer to{' '}
             <a
-              href="https://docs.redhat.com/en/documentation/red_hat_trusted_profile_analyzer"
+              href="https://docs.redhat.com/en/documentation/red_hat_trusted_profile_analyzer/3.2/html-single/exploit_intelligence_guide/index#deploy-exploit-intelligence-core-services_secure"
               target="_blank"
               rel="noopener noreferrer"
             >
