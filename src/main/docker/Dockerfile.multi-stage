@@ -1,7 +1,7 @@
 ## Stage 1 : build with maven builder image with native capabilities
 # Quarkus 3.36+ requires Mandrel/GraalVM 25+ for native builds:
 # https://quarkus.io/blog/mandrel-25-minimum-version
-FROM registry.redhat.io/quarkus/mandrel-25-rhel9@sha256:b19bdb7a74ed8827d5bc97dd95386da862a57571f7e8c2b77347912fdc0578f3 AS build
+FROM registry.access.redhat.com/quarkus/mandrel-25-rhel9:25.0-30.1796895376 AS build
 
 # Build profile - affects build-time properties only
 # Default: prod (OpenShift OAuth). Override with --build-arg QUARKUS_PROFILE=external-idp
@@ -13,6 +13,8 @@ COPY --chown=quarkus:quarkus .mvn /code/.mvn
 COPY --chown=quarkus:quarkus pom.xml /code/
 
 
+USER root
+RUN microdnf install -y libatomic && microdnf clean all
 USER quarkus
 WORKDIR /code
 RUN ./mvnw -B -Pnative org.apache.maven.plugins:maven-dependency-plugin:3.6.1:go-offline
